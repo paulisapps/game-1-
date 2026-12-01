@@ -6,8 +6,8 @@ import { copyFor, localized } from './localization.js';
 import { ART } from './art.js';
 import { decorationsForArea, getDecoration } from './decorations.js';
 import { applyRenovation, initialVariant, isRenovated, tasksForArea } from './progression.js';
-import { clampScenePosition, GARDEN_PAN_LIMIT, normalizeScenePan, panScene, pointOnScene, VILLA_PAN_LIMIT } from './scene-placement.js';
-import { VILLA_ROOMS, normalizeVillaRoom, normalizeVillaRoomPan, roomForDecoration } from './villa-rooms.js';
+import { clampScenePosition, GARDEN_PAN_LIMIT, normalizeScenePan, normalizeSceneZoom, panScene, pinchSceneView, pointOnScene, scenePanLimit, VILLA_PAN_LIMIT } from './scene-placement.js';
+import { VILLA_ROOMS, normalizeVillaRoom, normalizeVillaRoomPan, normalizeVillaRoomZoom, roomForDecoration } from './villa-rooms.js';
 
 const SAVE_KEY = 'gertrudes-greinwald-garden-save-v2';
 const LEGACY_SAVE_KEY = 'gertrudes-greinwald-garden-save-v1';
@@ -19,9 +19,11 @@ const DEFAULT_SAVE = Object.freeze({
   activeScene: 'garden',
   villaRoom: 'living',
   villaRoomPan: { living: { x: 0, y: 0 }, hall: { x: 0, y: 0 }, kitchen: { x: 0, y: 0 }, bedroom: { x: 0, y: 0 } },
+  villaRoomZoom: { living: 1, hall: 1, kitchen: 1, bedroom: 1 },
   renovations: {},
   decorations: { garden: [], villa: [] },
   scenePan: { garden: { x: 0, y: 0 }, villa: { x: 0, y: 0 } },
+  sceneZoom: { garden: 1, villa: 1 },
   legacyDecor: [],
 });
 
@@ -42,7 +44,9 @@ function validLanguage(language) {
 function normalizedSave(value = {}) {
   const activeScene = value.activeScene === 'villa' ? 'villa' : 'garden';
   const villaRoom = normalizeVillaRoom(value.villaRoom);
-  const villaRoomPan = normalizeVillaRoomPan(value.villaRoomPan, value.scenePan?.villa);
+  const villaRoomZoom = normalizeVillaRoomZoom(value.villaRoomZoom, value.sceneZoom?.villa);
+  const sceneZoom = { garden: normalizeSceneZoom(value.sceneZoom?.garden), villa: villaRoomZoom[villaRoom] };
+  const villaRoomPan = normalizeVillaRoomPan(value.villaRoomPan, value.scenePan?.villa, villaRoomZoom);
   const renovations = value.renovations && typeof value.renovations === 'object' ? value.renovations : {};
   return {
     ...DEFAULT_SAVE,
@@ -54,13 +58,15 @@ function normalizedSave(value = {}) {
     activeScene,
     villaRoom,
     villaRoomPan,
+    villaRoomZoom,
+    sceneZoom,
     renovations: { ...renovations },
     decorations: {
       garden: normalizeDecorations(value.decorations?.garden, 'garden'),
       villa: normalizeDecorations(value.decorations?.villa, 'villa'),
     },
     scenePan: {
-      garden: normalizeScenePan(value.scenePan?.garden, GARDEN_PAN_LIMIT),
+      garden: normalizeScenePan(value.scenePan?.garden, scenePanLimit(sceneZoom.garden, GARDEN_PAN_LIMIT)),
       villa: villaRoomPan[villaRoom],
     },
     legacyDecor: Array.isArray(value.legacyDecor) ? value.legacyDecor : [],
@@ -115,6 +121,38 @@ function persist() {
     console.warn('Der Spielstand konnte nicht gespeichert werden.', error);
     showToast('Speichern ist auf diesem Gerät gerade nicht verfügbar.');
   }
+}
+
+function activeSceneZoom() {
+  return save.activeScene === 'villa' ? save.villaRoomZoom[save.villaRoom] : save.sceneZoom.garden;
+}
+
+function activeScenePan() {
+  return save.activeScene === 'villa' ? save.villaRoomPan[save.villaRoom] : save.scenePan.garden;
+}
+
+function activeScenePanLimit(zoom = activeSceneZoom()) {
+  const baseLimit = save.activeScene === 'villa' ? VILLA_PAN_LIMIT : GARDEN_PAN_LIMIT;
+  return scenePanLimit(zoom, baseLimit);
+}
+
+function applySceneView(stage, pan, zoom) {
+  stage.style.setProperty('--scene-pan-x', `${pan.x * window.innerWidth}px`);
+  stage.style.setProperty('--scene-pan-y', `${pan.y * window.innerHeight}px`);
+  stage.style.setProperty('--scene-zoom', String(zoom));
+}
+
+function saveActiveSceneView(pan, zoom) {
+  if (save.activeScene === 'villa') {
+    save.villaRoomPan[save.villaRoom] = { ...pan };
+    save.villaRoomZoom[save.villaRoom] = zoom;
+    save.scenePan.villa = { ...pan };
+    save.sceneZoom.villa = zoom;
+  } else {
+    save.scenePan.garden = { ...pan };
+    save.sceneZoom.garden = zoom;
+  }
+  persist();
 }
 
 function showToast(message) {
@@ -281,11 +319,9 @@ function renderFullscreen(copy, currentIsGarden) {
   renderGardenScene(appRoot.querySelector('#fullscreenSceneCanvas'), save, save.language);
   const scene = appRoot.querySelector('.fullscreen-scene-canvas .diorama');
   if (scene) {
-    const panLimit = save.activeScene === 'villa' ? VILLA_PAN_LIMIT : GARDEN_PAN_LIMIT;
-    const savedPan = save.activeScene === 'villa' ? save.villaRoomPan[save.villaRoom] : save.scenePan.garden;
-    const pan = normalizeScenePan(savedPan, panLimit);
-    scene.style.setProperty('--scene-pan-x', `${pan.x * window.innerWidth}px`);
-    scene.style.setProperty('--scene-pan-y', `${pan.y * window.innerHeight}px`);
+    const zoom = activeSceneZoom();
+    const pan = normalizeScenePan(activeScenePan(), activeScenePanLimit(zoom));
+    applySceneView(scene, pan, zoom);
     attachSceneGestures(appRoot.querySelector('#fullscreenSceneCanvas'), scene);
   }
   renderTasks(copy);
@@ -318,20 +354,56 @@ function applyWallpaperAtWall(variant) {
 
 function attachSceneGestures(canvas, stage) {
   let gesture = null;
+  const pointers = new Map();
+  const midpoint = (first, second) => ({ x: (first.x + second.x) / 2, y: (first.y + second.y) / 2 });
+  const distance = (first, second) => Math.hypot(second.x - first.x, second.y - first.y);
   canvas.addEventListener('pointerdown', (event) => {
     if (event.button !== undefined && event.button !== 0) return;
     const movable = event.target.closest?.('[data-scene-movable="true"]');
+    pointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
     const rect = stage.getBoundingClientRect();
     const itemRect = movable?.getBoundingClientRect();
-    gesture = { id: event.pointerId, x: event.clientX, y: event.clientY, mode: movable ? 'item' : 'pan', movable, rect,
-      offsetX: itemRect ? event.clientX - (itemRect.left + itemRect.width / 2) : 0,
-      offsetY: itemRect ? event.clientY - (itemRect.top + itemRect.height / 2) : 0,
-      startPan: { ...(save.activeScene === 'villa' ? save.villaRoomPan[save.villaRoom] : save.scenePan.garden) }, moved: false };
+    if (!gesture) {
+      const zoom = activeSceneZoom();
+      gesture = { id: event.pointerId, x: event.clientX, y: event.clientY, mode: movable ? 'item' : 'pan', movable, rect,
+        offsetX: itemRect ? event.clientX - (itemRect.left + itemRect.width / 2) : 0,
+        offsetY: itemRect ? event.clientY - (itemRect.top + itemRect.height / 2) : 0,
+        startItemStyle: movable ? { left: movable.style.left, top: movable.style.top, right: movable.style.right, bottom: movable.style.bottom, transform: movable.style.transform } : null,
+        startPan: { ...activeScenePan() }, startZoom: zoom,
+        baseLimit: save.activeScene === 'villa' ? VILLA_PAN_LIMIT : GARDEN_PAN_LIMIT, moved: false };
+    } else if (gesture.mode !== 'pinch' && pointers.size >= 2) {
+      if (gesture.mode === 'item') {
+        gesture.movable.classList.remove('is-being-moved');
+        if (gesture.moved && gesture.point) saveSceneItemPosition(gesture.movable, save.activeScene, gesture.point);
+      }
+      const ids = Array.from(pointers.keys()).slice(0, 2);
+      const first = pointers.get(ids[0]);
+      const second = pointers.get(ids[1]);
+      gesture = { mode: 'pinch', ids, startDistance: Math.max(1, distance(first, second)), startCenter: midpoint(first, second),
+        startPan: { ...(gesture.pan || gesture.startPan) }, startZoom: activeSceneZoom(), baseLimit: gesture.baseLimit };
+    }
     canvas.setPointerCapture?.(event.pointerId);
     event.preventDefault();
   });
   canvas.addEventListener('pointermove', (event) => {
-    if (!gesture || gesture.id !== event.pointerId) return;
+    if (pointers.has(event.pointerId)) pointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
+    if (!gesture) return;
+    if (gesture.mode === 'pinch') {
+      if (!gesture.ids.includes(event.pointerId)) return;
+      const first = pointers.get(gesture.ids[0]);
+      const second = pointers.get(gesture.ids[1]);
+      if (!first || !second) return;
+      const center = midpoint(first, second);
+      const zoom = normalizeSceneZoom(gesture.startZoom * distance(first, second) / gesture.startDistance);
+      const view = pinchSceneView(gesture.startPan, gesture.startZoom, zoom, gesture.startCenter, center,
+        window.innerWidth, window.innerHeight, gesture.baseLimit);
+      gesture.zoom = view.zoom;
+      gesture.pan = view.pan;
+      gesture.moved = true;
+      applySceneView(stage, gesture.pan, gesture.zoom);
+      return;
+    }
+    if (gesture.id !== event.pointerId) return;
     const dx = event.clientX - gesture.x;
     const dy = event.clientY - gesture.y;
     if (Math.max(Math.abs(dx), Math.abs(dy)) > 4) gesture.moved = true;
@@ -342,32 +414,45 @@ function attachSceneGestures(canvas, stage) {
       gesture.movable.classList.add('is-being-moved');
       gesture.point = point;
     } else {
-      const panLimit = save.activeScene === 'villa' ? VILLA_PAN_LIMIT : GARDEN_PAN_LIMIT;
-      gesture.pan = panScene(gesture.startPan, dx, dy, window.innerWidth, window.innerHeight, panLimit);
-      stage.style.setProperty('--scene-pan-x', `${gesture.pan.x * window.innerWidth}px`);
-      stage.style.setProperty('--scene-pan-y', `${gesture.pan.y * window.innerHeight}px`);
+      gesture.pan = panScene(gesture.startPan, dx, dy, window.innerWidth, window.innerHeight,
+        scenePanLimit(gesture.startZoom, gesture.baseLimit));
+      applySceneView(stage, gesture.pan, gesture.startZoom);
     }
   });
-  const finish = (event) => {
-    if (!gesture || gesture.id !== event.pointerId) return;
+  const finish = (event, cancelled = false) => {
+    pointers.delete(event.pointerId);
+    if (!gesture) return;
+    if (gesture.mode === 'pinch') {
+      if (!gesture.ids.includes(event.pointerId)) return;
+      const done = gesture;
+      gesture = null;
+      pointers.clear();
+      if (cancelled) applySceneView(stage, done.startPan, done.startZoom);
+      else if (done.moved && done.pan && done.zoom) saveActiveSceneView(done.pan, done.zoom);
+      return;
+    }
+    if (gesture.id !== event.pointerId) return;
     const done = gesture;
     gesture = null;
+    if (cancelled) {
+      if (done.mode === 'item') {
+        done.movable.classList.remove('is-being-moved');
+        Object.assign(done.movable.style, done.startItemStyle);
+      } else applySceneView(stage, done.startPan, done.startZoom);
+      return;
+    }
     if (done.mode === 'item' && done.moved && done.point) {
       done.movable.classList.remove('is-being-moved');
       saveSceneItemPosition(done.movable, save.activeScene, done.point);
     } else if (done.mode === 'pan' && done.moved && done.pan) {
-      if (save.activeScene === 'villa') {
-        save.villaRoomPan[save.villaRoom] = done.pan;
-        save.scenePan.villa = { ...done.pan };
-      } else save.scenePan.garden = done.pan;
-      persist();
+      saveActiveSceneView(done.pan, done.startZoom);
     } else if (done.mode === 'pan' && activePlacement?.type === 'wallpaper') {
       const point = pointOnScene(event.clientX, event.clientY, stage.getBoundingClientRect());
       if (save.activeScene === 'villa' && save.villaRoom === 'living' && point.x >= 17 && point.x <= 96 && point.y >= 22 && point.y <= 69) applyWallpaperAtWall(activePlacement.variant);
     }
   };
   canvas.addEventListener('pointerup', finish);
-  canvas.addEventListener('pointercancel', finish);
+  canvas.addEventListener('pointercancel', (event) => finish(event, true));
 }
 
 function renderApp() {
@@ -485,6 +570,7 @@ appRoot.addEventListener('click', (event) => {
   if (villaRoomButton) {
     save.villaRoom = normalizeVillaRoom(villaRoomButton.dataset.villaRoomTab);
     save.scenePan.villa = { ...save.villaRoomPan[save.villaRoom] };
+    save.sceneZoom.villa = save.villaRoomZoom[save.villaRoom];
     if (save.villaRoom !== 'living') activePlacement = null;
     persist();
     renderApp();
@@ -497,7 +583,10 @@ appRoot.addEventListener('click', (event) => {
     if (scene === 'puzzle') { startMatch3(); return; }
     if (scene === 'garden' || scene === 'villa') {
       save.activeScene = scene;
-      if (scene === 'villa') save.scenePan.villa = { ...save.villaRoomPan[save.villaRoom] };
+      if (scene === 'villa') {
+        save.scenePan.villa = { ...save.villaRoomPan[save.villaRoom] };
+        save.sceneZoom.villa = save.villaRoomZoom[save.villaRoom];
+      }
       if (sceneButton.matches('[data-nav]')) renovationFullscreen = true;
       persist();
       renderApp();

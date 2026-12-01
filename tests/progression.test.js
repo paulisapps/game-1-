@@ -12,13 +12,17 @@ import {
 import {
   GARDEN_PAN_LIMIT,
   SCENE_PAN_LIMIT,
+  SCENE_ZOOM_MAX,
   VILLA_PAN_LIMIT,
   clampScenePosition,
   normalizeScenePan,
+  normalizeSceneZoom,
   panScene,
+  pinchSceneView,
   pointOnScene,
+  scenePanLimit,
 } from '../src/scene-placement.js';
-import { VILLA_ROOMS, normalizeVillaRoom, normalizeVillaRoomPan, roomForDecoration } from '../src/villa-rooms.js';
+import { VILLA_ROOMS, normalizeVillaRoom, normalizeVillaRoomPan, normalizeVillaRoomZoom, roomForDecoration } from '../src/villa-rooms.js';
 
 function makeSave(stars = 10) {
   return { stars, renovations: {} };
@@ -102,6 +106,20 @@ test('villa navigation keeps its own expanded pan range', () => {
   assert.deepEqual(normalizeScenePan({ x: 0.8, y: -0.8 }, VILLA_PAN_LIMIT), { x: VILLA_PAN_LIMIT, y: -VILLA_PAN_LIMIT });
 });
 
+test('pinch zoom stays within limits and keeps the touched point under the fingers', () => {
+  assert.equal(normalizeSceneZoom(-2), 1);
+  assert.equal(normalizeSceneZoom(Number.POSITIVE_INFINITY), 1);
+  assert.equal(normalizeSceneZoom(9), SCENE_ZOOM_MAX);
+  assert.equal(scenePanLimit(2, GARDEN_PAN_LIMIT), GARDEN_PAN_LIMIT + 0.7);
+
+  const view = pinchSceneView({ x: 0, y: 0 }, 1, 2, { x: 900, y: 400 }, { x: 900, y: 400 }, 1200, 800, GARDEN_PAN_LIMIT);
+  assert.equal(view.zoom, 2);
+  assert.equal(view.pan.x, -0.25);
+  assert.equal(view.pan.y, 0);
+  const moved = pinchSceneView({ x: 0, y: 0 }, 1, 2, { x: 900, y: 400 }, { x: 1000, y: 400 }, 1200, 800, GARDEN_PAN_LIMIT);
+  assert.ok(Math.abs(moved.pan.x - (-1 / 6)) < 1e-12);
+});
+
 test('villa room navigation exposes four distinct selectable interior spaces', () => {
   assert.deepEqual(VILLA_ROOMS.map(({ id }) => id), ['living', 'hall', 'kitchen', 'bedroom']);
   assert.equal(normalizeVillaRoom('kitchen'), 'kitchen');
@@ -114,4 +132,13 @@ test('villa camera positions persist per room and old pan migrates to the living
   assert.deepEqual(pans.kitchen, { x: 0.3, y: -0.2 });
   assert.deepEqual(pans.hall, { x: 0, y: 0 });
   assert.equal(roomForDecoration(undefined), 'living');
+});
+
+test('villa zoom is saved independently per room and migrates the legacy living-room zoom', () => {
+  const zooms = normalizeVillaRoomZoom({ kitchen: 1.8 }, 2.1);
+  assert.equal(zooms.living, 2.1);
+  assert.equal(zooms.kitchen, 1.8);
+  assert.equal(zooms.hall, 1);
+  const pans = normalizeVillaRoomPan({ living: { x: 9, y: 0 } }, {}, zooms);
+  assert.equal(pans.living.x, scenePanLimit(2.1, VILLA_PAN_LIMIT));
 });
