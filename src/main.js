@@ -8,7 +8,7 @@ import { decorationsForArea, getDecoration } from './decorations.js';
 import { applyRenovation, initialVariant, isRenovated, tasksForArea } from './progression.js';
 import { clampScenePosition, GARDEN_PAN_LIMIT, normalizeScenePan, normalizeSceneZoom, panScene, pinchSceneView, pointOnScene, scenePanLimit, VILLA_PAN_LIMIT } from './scene-placement.js';
 import { VILLA_ROOMS, normalizeVillaRoom, normalizeVillaRoomPan, normalizeVillaRoomViews, normalizeVillaRoomZoom, roomForDecoration } from './villa-rooms.js';
-import { bindPanoramaOverlays, createPanoramaViewer, panoramaPositionFromScreen, panoramaViewAfterDrag } from './panorama.js';
+import { bindPanoramaOverlays, createPanoramaViewer, normalizePanoramaView, panoramaPositionFromScreen, panoramaViewAfterDrag } from './panorama.js';
 
 const SAVE_KEY = 'gertrudes-greinwald-garden-save-v2';
 const LEGACY_SAVE_KEY = 'gertrudes-greinwald-garden-save-v1';
@@ -18,6 +18,7 @@ const DEFAULT_SAVE = Object.freeze({
   puzzleLevel: 1,
   language: 'de',
   activeScene: 'garden',
+  gardenView: { yaw: 0, pitch: 0 },
   villaRoom: 'living',
   villaRoomView: { living: { yaw: 0, pitch: 0 }, hall: { yaw: 0, pitch: 0 }, kitchen: { yaw: 0, pitch: 0 }, bedroom: { yaw: 0, pitch: 0 } },
   villaRoomPan: { living: { x: 0, y: 0 }, hall: { x: 0, y: 0 }, kitchen: { x: 0, y: 0 }, bedroom: { x: 0, y: 0 } },
@@ -47,6 +48,7 @@ function validLanguage(language) {
 
 function normalizedSave(value = {}) {
   const activeScene = value.activeScene === 'villa' ? 'villa' : 'garden';
+  const gardenView = normalizePanoramaView(value.gardenView);
   const villaRoom = normalizeVillaRoom(value.villaRoom);
   const villaRoomView = normalizeVillaRoomViews(value.villaRoomView);
   const villaRoomZoom = normalizeVillaRoomZoom(value.villaRoomZoom, value.sceneZoom?.villa);
@@ -61,6 +63,7 @@ function normalizedSave(value = {}) {
     puzzleLevel: Math.max(1, Math.floor(Number(value.puzzleLevel) || Number(value.level) || 1)),
     language: validLanguage(value.language),
     activeScene,
+    gardenView,
     villaRoom,
     villaRoomView,
     villaRoomPan,
@@ -83,7 +86,7 @@ function normalizeDecorations(items, area) {
   if (!Array.isArray(items)) return [];
   return items.slice(0, 60).flatMap((item) => {
     if (!item || typeof item !== 'object' || typeof item.instance !== 'string') return [];
-    if (!/^[a-z0-9-]{1,96}$/i.test(item.instance) || !getDecoration(item.key, area)) return [];
+    if (!/^[a-z0-9-]{1,96}$/i.test(item.instance) || (!getDecoration(item.key, area) && !(area === 'garden' && item.key === 'shed'))) return [];
     return [{ instance: item.instance, key: item.key, x: clampScenePosition(item.x), y: clampScenePosition(item.y), ...(area === 'villa' ? { room: roomForDecoration(item.room) } : {}) }];
   });
 }
@@ -162,9 +165,14 @@ function saveActiveSceneView(pan, zoom) {
 }
 
 function saveActivePanoramaView(view, zoom) {
-  save.villaRoomView[save.villaRoom] = { ...view };
-  save.villaRoomZoom[save.villaRoom] = zoom;
-  save.sceneZoom.villa = zoom;
+  if (save.activeScene === 'villa') {
+    save.villaRoomView[save.villaRoom] = { ...view };
+    save.villaRoomZoom[save.villaRoom] = zoom;
+    save.sceneZoom.villa = zoom;
+  } else {
+    save.gardenView = { ...view };
+    save.sceneZoom.garden = zoom;
+  }
   persist();
 }
 
@@ -335,10 +343,12 @@ function renderFullscreen(copy, currentIsGarden) {
     activePanoramaViewer?.destroy();
     activePanoramaViewer = null;
     activePanoramaOverlayUpdate = null;
-    if (save.activeScene === 'villa') {
-      const viewer = createPanoramaViewer(scene.querySelector('.villa-panorama-view'), ART[currentRoom.panorama],
-        save.villaRoomView[save.villaRoom], activeSceneZoom(), scene.dataset.wallpaper || '');
-      const updateOverlays = bindPanoramaOverlays(scene, save, save.villaRoom);
+    const villaPanorama = save.activeScene === 'villa';
+    const panoramaCanvas = scene.querySelector(villaPanorama ? '.villa-panorama-view' : '.garden-panorama-view');
+    if (panoramaCanvas) {
+      const viewer = createPanoramaViewer(panoramaCanvas, ART[villaPanorama ? currentRoom.panorama : 'garden360'],
+        villaPanorama ? save.villaRoomView[save.villaRoom] : save.gardenView, activeSceneZoom(), scene.dataset.wallpaper || '');
+      const updateOverlays = bindPanoramaOverlays(scene, save, villaPanorama ? save.villaRoom : undefined, villaPanorama ? 'villa' : 'garden');
       updateOverlays(viewer.getView(), viewer.getZoom());
       viewer.setResizeHandler(() => updateOverlays(viewer.getView(), viewer.getZoom()));
       activePanoramaViewer = viewer;
@@ -357,7 +367,8 @@ function renderFullscreen(copy, currentIsGarden) {
 function saveSceneItemPosition(element, area, point) {
   const instance = element.dataset.instance;
   const key = element.dataset.decorationKey;
-  if (!instance || !getDecoration(key, area)) return;
+  const isRenovationShed = area === 'garden' && instance === 'renovation-shed' && key === 'shed';
+  if (!instance || (!getDecoration(key, area) && !isRenovationShed)) return;
   const saved = save.decorations[area].find((item) => item.instance === instance);
   const room = area === 'villa' ? save.villaRoom : undefined;
   if (saved) Object.assign(saved, point, room ? { room } : {});
@@ -741,7 +752,7 @@ appRoot.addEventListener('keydown', (event) => {
     };
     movable.dataset.panoramaX = String(position.x);
     movable.dataset.panoramaY = String(position.y);
-    saveSceneItemPosition(movable, 'villa', position);
+    saveSceneItemPosition(movable, save.activeScene, position);
     activePanoramaOverlayUpdate?.(activePanoramaViewer.getView(), activePanoramaViewer.getZoom());
     return;
   }

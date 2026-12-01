@@ -106,20 +106,24 @@ export function projectPanoramaPosition(position, view, zoom, width, height) {
   };
 }
 
-export function bindPanoramaOverlays(stage, save, room) {
+export function bindPanoramaOverlays(stage, save, room, area = 'villa') {
   const elements = Array.from(stage.querySelectorAll('.scene-movable'));
-  const placements = save.decorations?.villa || [];
+  const placements = save.decorations?.[area] || [];
   for (const element of elements) {
     const placement = placements.find((item) => item.instance === element.dataset.instance);
-    let position = placement ? { x: placement.x, y: placement.y } : { x: 50, y: 72 };
-    if (room === 'living' && element.dataset.instance === 'renovation-sofa' && !placement) position = { x: 50, y: 67 };
-    if (room === 'living' && element.dataset.instance === 'renovation-fireplace' && !placement) position = { x: 76, y: 48 };
+    const inlineX = element.style.left.endsWith('%') ? Number.parseFloat(element.style.left) : Number.NaN;
+    const inlineY = element.style.top.endsWith('%') ? Number.parseFloat(element.style.top) : Number.NaN;
+    let position = placement ? { x: placement.x, y: placement.y }
+      : Number.isFinite(inlineX) && Number.isFinite(inlineY) ? { x: inlineX, y: inlineY }
+        : { x: 50, y: 72 };
+    if (area === 'villa' && room === 'living' && element.dataset.instance === 'renovation-sofa' && !placement) position = { x: 50, y: 67 };
+    if (area === 'villa' && room === 'living' && element.dataset.instance === 'renovation-fireplace' && !placement) position = { x: 76, y: 48 };
     element.dataset.panoramaX = String(clampScenePosition(position.x));
     element.dataset.panoramaY = String(clampScenePosition(position.y));
     element.style.right = 'auto';
     element.style.bottom = 'auto';
   }
-  const rug = stage.querySelector('.renovated-rug');
+  const rug = area === 'villa' ? stage.querySelector('.renovated-rug') : null;
   if (rug) {
     rug.dataset.panoramaX = '50';
     rug.dataset.panoramaY = '82';

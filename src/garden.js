@@ -66,7 +66,8 @@ function renderGarden(container, save, copy, interactive) {
   const fountain = ['blue', 'rose'].includes(renovationVariant(save, 'fountain')) ? renovationVariant(save, 'fountain') : '';
   const shed = renovationVariant(save, 'shed') === 'neat' ? 'neat' : '';
   container.innerHTML = `
-    <div class="diorama diorama-garden ${interactive ? 'is-pannable' : ''} ${path ? `has-path path-${path}` : ''} ${tree ? 'has-tree' : ''} ${flowers ? 'has-flowers' : ''} ${bench ? `has-bench bench-${bench}` : ''} ${fountain ? `has-fountain fountain-${fountain}` : ''} ${shed ? 'has-shed' : ''}" role="${interactive ? 'group' : 'img'}" aria-label="${copy.gardenAlt}">
+    <div class="diorama diorama-garden ${interactive ? 'is-pannable is-360' : ''} ${path ? `has-path path-${path}` : ''} ${tree ? 'has-tree' : ''} ${flowers ? 'has-flowers' : ''} ${bench ? `has-bench bench-${bench}` : ''} ${fountain ? `has-fountain fountain-${fountain}` : ''} ${shed ? 'has-shed' : ''}" role="${interactive ? 'group' : 'img'}" aria-label="${copy.gardenAlt}">
+      ${interactive ? '<canvas class="garden-panorama-view" aria-hidden="true"></canvas>' : ''}
       <div class="scene-garden-path" aria-hidden="true"></div>
       <div class="scene-shed" aria-hidden="true"><span class="shed-roof"></span><span class="shed-door"></span><span class="shed-tools"></span></div>
       <span class="scene-caption-tag">${copy.sceneGarden}</span>
@@ -74,11 +75,16 @@ function renderGarden(container, save, copy, interactive) {
 
   const scene = container.querySelector('.diorama-garden');
   scene.style.setProperty('--scene-art', `url("${ART.gardenScene}")`);
-  const place = (element, instance, label, key) => interactive && makeMovable(element, save, 'garden', instance, label, null, key);
-  if (tree) place(addSprite(scene, `renovation-sprite garden-tree tree-${tree}`, tree === 'cherry' ? ART.renovatedCherry : ART.renovatedOak, copy[tree === 'cherry' ? 'decorCherry' : 'decorOak']), 'renovation-tree', copy[tree === 'cherry' ? 'decorCherry' : 'decorOak'], `garden-${tree}`);
-  if (flowers) place(addSprite(scene, 'renovation-sprite garden-flowers', flowers === 'sunflower' ? ART.renovatedSunflowers : ART.renovatedWildflowers, copy[flowers === 'sunflower' ? 'decorSunflowers' : 'decorFlowers']), 'renovation-flowers', copy[flowers === 'sunflower' ? 'decorSunflowers' : 'decorFlowers'], `garden-${flowers}`);
-  if (bench) place(addSprite(scene, `renovation-sprite garden-bench ${bench === 'sage' ? 'bench-sage' : ''}`, ART.renovatedBench, copy.decorBench), 'renovation-bench', copy.decorBench, 'garden-bench');
-  if (fountain) place(addSprite(scene, `renovation-sprite garden-fountain ${fountain === 'rose' ? 'fountain-rose' : ''}`, ART.renovatedFountain, copy.decorFountain), 'renovation-fountain', copy.decorFountain, 'garden-fountain');
+  const place = (element, instance, label, key, point) => interactive && makeMovable(element, save, 'garden', instance, label, point, key);
+  if (interactive && shed) {
+    const shedElement = scene.querySelector('.scene-shed');
+    shedElement.removeAttribute('aria-hidden');
+    makeMovable(shedElement, save, 'garden', 'renovation-shed', copy.shedTitle, { x: 86, y: 58 }, 'shed');
+  }
+  if (tree) place(addSprite(scene, `renovation-sprite garden-tree tree-${tree}`, tree === 'cherry' ? ART.renovatedCherry : ART.renovatedOak, copy[tree === 'cherry' ? 'decorCherry' : 'decorOak']), 'renovation-tree', copy[tree === 'cherry' ? 'decorCherry' : 'decorOak'], `garden-${tree}`, { x: 36, y: 64 });
+  if (flowers) place(addSprite(scene, 'renovation-sprite garden-flowers', flowers === 'sunflower' ? ART.renovatedSunflowers : ART.renovatedWildflowers, copy[flowers === 'sunflower' ? 'decorSunflowers' : 'decorFlowers']), 'renovation-flowers', copy[flowers === 'sunflower' ? 'decorSunflowers' : 'decorFlowers'], `garden-${flowers}`, { x: 58, y: 72 });
+  if (bench) place(addSprite(scene, `renovation-sprite garden-bench ${bench === 'sage' ? 'bench-sage' : ''}`, ART.renovatedBench, copy.decorBench), 'renovation-bench', copy.decorBench, 'garden-bench', { x: 76, y: 65 });
+  if (fountain) place(addSprite(scene, `renovation-sprite garden-fountain ${fountain === 'rose' ? 'fountain-rose' : ''}`, ART.renovatedFountain, copy.decorFountain), 'renovation-fountain', copy.decorFountain, 'garden-fountain', { x: 18, y: 72 });
   if (interactive) renderPlacedDecorations(scene, save, 'garden', copy);
 }
 
