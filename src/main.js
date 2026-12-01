@@ -7,6 +7,7 @@ import { ART } from './art.js';
 import { decorationsForArea, getDecoration } from './decorations.js';
 import { applyRenovation, initialVariant, isRenovated, tasksForArea } from './progression.js';
 import { clampScenePosition, normalizeScenePan, panScene, pointOnScene, VILLA_PAN_LIMIT } from './scene-placement.js';
+import { VILLA_ROOMS, normalizeVillaRoom, normalizeVillaRoomPan, roomForDecoration } from './villa-rooms.js';
 
 const SAVE_KEY = 'gertrudes-greinwald-garden-save-v2';
 const LEGACY_SAVE_KEY = 'gertrudes-greinwald-garden-save-v1';
@@ -16,6 +17,8 @@ const DEFAULT_SAVE = Object.freeze({
   puzzleLevel: 1,
   language: 'de',
   activeScene: 'garden',
+  villaRoom: 'living',
+  villaRoomPan: { living: { x: 0, y: 0 }, hall: { x: 0, y: 0 }, kitchen: { x: 0, y: 0 }, bedroom: { x: 0, y: 0 } },
   renovations: {},
   decorations: { garden: [], villa: [] },
   scenePan: { garden: { x: 0, y: 0 }, villa: { x: 0, y: 0 } },
@@ -38,6 +41,8 @@ function validLanguage(language) {
 
 function normalizedSave(value = {}) {
   const activeScene = value.activeScene === 'villa' ? 'villa' : 'garden';
+  const villaRoom = normalizeVillaRoom(value.villaRoom);
+  const villaRoomPan = normalizeVillaRoomPan(value.villaRoomPan, value.scenePan?.villa);
   const renovations = value.renovations && typeof value.renovations === 'object' ? value.renovations : {};
   return {
     ...DEFAULT_SAVE,
@@ -47,6 +52,8 @@ function normalizedSave(value = {}) {
     puzzleLevel: Math.max(1, Math.floor(Number(value.puzzleLevel) || Number(value.level) || 1)),
     language: validLanguage(value.language),
     activeScene,
+    villaRoom,
+    villaRoomPan,
     renovations: { ...renovations },
     decorations: {
       garden: normalizeDecorations(value.decorations?.garden, 'garden'),
@@ -54,7 +61,7 @@ function normalizedSave(value = {}) {
     },
     scenePan: {
       garden: normalizeScenePan(value.scenePan?.garden),
-      villa: normalizeScenePan(value.scenePan?.villa, VILLA_PAN_LIMIT),
+      villa: villaRoomPan[villaRoom],
     },
     legacyDecor: Array.isArray(value.legacyDecor) ? value.legacyDecor : [],
   };
@@ -65,7 +72,7 @@ function normalizeDecorations(items, area) {
   return items.slice(0, 60).flatMap((item) => {
     if (!item || typeof item !== 'object' || typeof item.instance !== 'string') return [];
     if (!/^[a-z0-9-]{1,96}$/i.test(item.instance) || !getDecoration(item.key, area)) return [];
-    return [{ instance: item.instance, key: item.key, x: clampScenePosition(item.x), y: clampScenePosition(item.y) }];
+    return [{ instance: item.instance, key: item.key, x: clampScenePosition(item.x), y: clampScenePosition(item.y), ...(area === 'villa' ? { room: roomForDecoration(item.room) } : {}) }];
   });
 }
 
@@ -222,7 +229,7 @@ function renderDecorationTray(copy, area) {
     <button class="decoration-choice" type="button" data-place-decoration="${item.id}" aria-label="${copy[item.label]}">
       <img src="${item.asset}" alt="" draggable="false"><span>${copy[item.label]}</span>
     </button>`).join('');
-  const wallpaper = area === 'villa' ? `
+  const wallpaper = area === 'villa' && save.villaRoom === 'living' ? `
     <div class="wallpaper-tools" role="group" aria-label="${copy.wallpaperTool}">
       <strong>${copy.wallpaperTool}</strong>
       <button class="wallpaper-choice${activePlacement?.type === 'wallpaper' && activePlacement.variant === 'sage' ? ' is-selected' : ''}" type="button" data-place-wallpaper="sage" aria-pressed="${activePlacement?.type === 'wallpaper' && activePlacement.variant === 'sage'}">${copy.wallpaperSage}</button>
@@ -236,20 +243,29 @@ function renderDecorationTray(copy, area) {
   </section>`;
 }
 
+function renderVillaRoomTabs(copy) {
+  if (save.activeScene !== 'villa') return '';
+  return `<div class="villa-room-tabs" role="group" aria-label="${copy.villaRooms}">
+    ${VILLA_ROOMS.map((room) => `<button type="button" data-villa-room-tab="${room.id}" aria-pressed="${save.villaRoom === room.id}">${copy[room.title]}</button>`).join('')}
+  </div>`;
+}
+
 function renderFullscreen(copy, currentIsGarden) {
+  const currentRoom = VILLA_ROOMS.find(({ id }) => id === save.villaRoom) || VILLA_ROOMS[0];
   appRoot.innerHTML = `
     <section class="renovation-fullscreen" role="dialog" aria-modal="true" aria-labelledby="fullscreenTitle">
       <div id="fullscreenSceneCanvas" class="fullscreen-scene-canvas"></div>
       <header class="fullscreen-topbar">
         <div class="fullscreen-topline">
           <button class="fullscreen-back" type="button" data-exit-fullscreen aria-label="${copy.backToEstate}"><span aria-hidden="true">‹</span><small>${copy.backToEstate}</small></button>
-          <div class="fullscreen-title-block"><p class="fullscreen-kicker">${copy.title}</p><h1 id="fullscreenTitle">${currentIsGarden ? copy.gardenScene : copy.villaScene}</h1></div>
+          <div class="fullscreen-title-block"><p class="fullscreen-kicker">${copy.title}</p><h1 id="fullscreenTitle">${currentIsGarden ? copy.gardenScene : copy[currentRoom.title]}</h1></div>
           <div class="fullscreen-stars" aria-label="${copy.stars}: ${save.stars}"><span aria-hidden="true">★</span><strong>${save.stars}</strong></div>
         </div>
         <div class="fullscreen-area-tabs" role="group" aria-label="${copy.sceneGarden} / ${copy.sceneVilla}">
           <button type="button" data-scene="garden" aria-pressed="${currentIsGarden}">${copy.garden}</button>
           <button type="button" data-scene="villa" aria-pressed="${!currentIsGarden}">${copy.villa}</button>
         </div>
+        ${renderVillaRoomTabs(copy)}
       </header>
       <section class="fullscreen-task-panel${fullscreenTasksCollapsed ? ' is-collapsed' : ''}" aria-label="${currentIsGarden ? copy.gardenTasks : copy.villaTasks}">
         <button class="fullscreen-panel-toggle" type="button" data-toggle-task-panel aria-controls="fullscreen-task-content" aria-expanded="${!fullscreenTasksCollapsed}"><span aria-hidden="true">${fullscreenTasksCollapsed ? '⌃' : '⌄'}</span>${fullscreenTasksCollapsed ? copy.openTasks : copy.closeTasks}</button>
@@ -266,7 +282,8 @@ function renderFullscreen(copy, currentIsGarden) {
   const scene = appRoot.querySelector('.fullscreen-scene-canvas .diorama');
   if (scene) {
     const panLimit = save.activeScene === 'villa' ? VILLA_PAN_LIMIT : undefined;
-    const pan = normalizeScenePan(save.scenePan[save.activeScene], panLimit);
+    const savedPan = save.activeScene === 'villa' ? save.villaRoomPan[save.villaRoom] : save.scenePan.garden;
+    const pan = normalizeScenePan(savedPan, panLimit);
     scene.style.setProperty('--scene-pan-x', `${pan.x * window.innerWidth}px`);
     scene.style.setProperty('--scene-pan-y', `${pan.y * window.innerHeight}px`);
     attachSceneGestures(appRoot.querySelector('#fullscreenSceneCanvas'), scene);
@@ -279,8 +296,9 @@ function saveSceneItemPosition(element, area, point) {
   const key = element.dataset.decorationKey;
   if (!instance || !getDecoration(key, area)) return;
   const saved = save.decorations[area].find((item) => item.instance === instance);
-  if (saved) Object.assign(saved, point);
-  else save.decorations[area].push({ instance, key, x: point.x, y: point.y });
+  const room = area === 'villa' ? save.villaRoom : undefined;
+  if (saved) Object.assign(saved, point, room ? { room } : {});
+  else save.decorations[area].push({ instance, key, x: point.x, y: point.y, ...(room ? { room } : {}) });
   persist();
 }
 
@@ -308,7 +326,7 @@ function attachSceneGestures(canvas, stage) {
     gesture = { id: event.pointerId, x: event.clientX, y: event.clientY, mode: movable ? 'item' : 'pan', movable, rect,
       offsetX: itemRect ? event.clientX - (itemRect.left + itemRect.width / 2) : 0,
       offsetY: itemRect ? event.clientY - (itemRect.top + itemRect.height / 2) : 0,
-      startPan: { ...save.scenePan[save.activeScene] }, moved: false };
+      startPan: { ...(save.activeScene === 'villa' ? save.villaRoomPan[save.villaRoom] : save.scenePan.garden) }, moved: false };
     canvas.setPointerCapture?.(event.pointerId);
     event.preventDefault();
   });
@@ -338,11 +356,14 @@ function attachSceneGestures(canvas, stage) {
       done.movable.classList.remove('is-being-moved');
       saveSceneItemPosition(done.movable, save.activeScene, done.point);
     } else if (done.mode === 'pan' && done.moved && done.pan) {
-      save.scenePan[save.activeScene] = done.pan;
+      if (save.activeScene === 'villa') {
+        save.villaRoomPan[save.villaRoom] = done.pan;
+        save.scenePan.villa = { ...done.pan };
+      } else save.scenePan.garden = done.pan;
       persist();
     } else if (done.mode === 'pan' && activePlacement?.type === 'wallpaper') {
       const point = pointOnScene(event.clientX, event.clientY, stage.getBoundingClientRect());
-      if (save.activeScene === 'villa' && point.x >= 17 && point.x <= 96 && point.y >= 22 && point.y <= 69) applyWallpaperAtWall(activePlacement.variant);
+      if (save.activeScene === 'villa' && save.villaRoom === 'living' && point.x >= 17 && point.x <= 96 && point.y >= 22 && point.y <= 69) applyWallpaperAtWall(activePlacement.variant);
     }
   };
   canvas.addEventListener('pointerup', finish);
@@ -353,6 +374,7 @@ function renderApp() {
   if (!appRoot) return;
   const copy = copyFor(save.language);
   const currentIsGarden = save.activeScene === 'garden';
+  const currentRoom = VILLA_ROOMS.find(({ id }) => id === save.villaRoom) || VILLA_ROOMS[0];
   if (renovationFullscreen) {
     document.body.classList.add('is-renovation-fullscreen');
     renderFullscreen(copy, currentIsGarden);
@@ -376,7 +398,7 @@ function renderApp() {
       <main class="home-content">
         <section class="scene-card" aria-labelledby="sceneTitle">
           <div class="scene-heading">
-            <div><p class="section-kicker">${currentIsGarden ? copy.garden : copy.villa}</p><h2 id="sceneTitle">${currentIsGarden ? copy.gardenScene : copy.villaScene}</h2></div>
+            <div><p class="section-kicker">${currentIsGarden ? copy.garden : copy.villa}</p><h2 id="sceneTitle">${currentIsGarden ? copy.gardenScene : copy[currentRoom.title]}</h2></div>
             <div class="scene-tabs" role="group" aria-label="${copy.sceneGarden} / ${copy.sceneVilla}">
               <button type="button" data-scene="garden" aria-pressed="${currentIsGarden}">${copy.garden}</button>
               <button type="button" data-scene="villa" aria-pressed="${!currentIsGarden}">${copy.villa}</button>
@@ -459,12 +481,23 @@ appRoot.addEventListener('click', (event) => {
     return;
   }
 
+  const villaRoomButton = event.target.closest('[data-villa-room-tab]');
+  if (villaRoomButton) {
+    save.villaRoom = normalizeVillaRoom(villaRoomButton.dataset.villaRoomTab);
+    save.scenePan.villa = { ...save.villaRoomPan[save.villaRoom] };
+    if (save.villaRoom !== 'living') activePlacement = null;
+    persist();
+    renderApp();
+    return;
+  }
+
   const sceneButton = event.target.closest('[data-scene], [data-nav]');
   if (sceneButton) {
     const scene = sceneButton.dataset.scene || sceneButton.dataset.nav;
     if (scene === 'puzzle') { startMatch3(); return; }
     if (scene === 'garden' || scene === 'villa') {
       save.activeScene = scene;
+      if (scene === 'villa') save.scenePan.villa = { ...save.villaRoomPan[save.villaRoom] };
       if (sceneButton.matches('[data-nav]')) renovationFullscreen = true;
       persist();
       renderApp();
@@ -485,7 +518,7 @@ appRoot.addEventListener('click', (event) => {
     if (!item) return;
     if (save.decorations[save.activeScene].length >= 60) { showToast(copyFor(save.language).decorLimit); return; }
     const offset = (save.decorations[save.activeScene].length % 5) * 3;
-    save.decorations[save.activeScene].push({ instance: `placed-${item.id}-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`, key: item.id, x: 50 + offset, y: save.activeScene === 'garden' ? 62 - offset : 76 - offset });
+    save.decorations[save.activeScene].push({ instance: `placed-${item.id}-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`, key: item.id, x: 50 + offset, y: save.activeScene === 'garden' ? 62 - offset : 76 - offset, ...(save.activeScene === 'villa' ? { room: save.villaRoom } : {}) });
     activePlacement = null;
     persist();
     renderApp();

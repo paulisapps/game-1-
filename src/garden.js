@@ -3,6 +3,7 @@ import { DECORATIONS } from './decorations.js';
 import { copyFor } from './localization.js';
 import { renovationVariant } from './progression.js';
 import { clampScenePosition } from './scene-placement.js';
+import { VILLA_ROOMS, roomForDecoration } from './villa-rooms.js';
 
 function sprite(className, src, alt = '') {
   const image = document.createElement('img');
@@ -45,9 +46,10 @@ function makeMovable(element, save, area, instance, label, point = null, key = i
   return element;
 }
 
-function renderPlacedDecorations(scene, save, area, copy) {
+function renderPlacedDecorations(scene, save, area, copy, room = 'living') {
   for (const placement of save.decorations?.[area] || []) {
     if (!placement.instance.startsWith('placed-')) continue;
+    if (area === 'villa' && roomForDecoration(placement.room) !== room) continue;
     const decoration = DECORATIONS[placement.key];
     if (!decoration || decoration.area !== area) continue;
     const image = sprite(`renovation-sprite placed-decoration ${decoration.className}`, decoration.asset, copy[decoration.label]);
@@ -81,23 +83,24 @@ function renderGarden(container, save, copy, interactive) {
 }
 
 function renderVilla(container, save, copy, interactive) {
+  const room = roomForDecoration(save.villaRoom);
+  const roomDefinition = VILLA_ROOMS.find((entry) => entry.id === room);
   const wallpaper = ['sage', 'rose'].includes(renovationVariant(save, 'wallpaper')) ? renovationVariant(save, 'wallpaper') : '';
-  const sofa = ['blue', 'moss'].includes(renovationVariant(save, 'sofa')) ? renovationVariant(save, 'sofa') : '';
-  const fireplace = renovationVariant(save, 'fireplace') === 'warm' ? 'warm' : '';
+  const sofa = room === 'living' && ['blue', 'moss'].includes(renovationVariant(save, 'sofa')) ? renovationVariant(save, 'sofa') : '';
+  const fireplace = room === 'living' && renovationVariant(save, 'fireplace') === 'warm' ? 'warm' : '';
   container.innerHTML = `
-    <div class="diorama diorama-villa ${interactive ? 'is-pannable' : ''} ${wallpaper ? `wallpaper-${wallpaper}` : ''} ${sofa ? `has-sofa sofa-${sofa}` : ''} ${fireplace ? 'has-fireplace' : ''}" role="${interactive ? 'group' : 'img'}" aria-label="${copy.villaAlt}">
+    <div class="diorama diorama-villa villa-room-${room} ${interactive ? 'is-pannable' : ''} ${room === 'living' && wallpaper ? `wallpaper-${wallpaper}` : ''} ${sofa ? `has-sofa sofa-${sofa}` : ''} ${fireplace ? 'has-fireplace' : ''}" data-villa-room="${room}" role="${interactive ? 'group' : 'img'}" aria-label="${copy[roomDefinition.title]} – ${copy.villaAlt}">
       <div class="renovated-wallpaper" aria-hidden="true"></div>
       <div class="renovated-rug" aria-hidden="true"></div>
-      <span class="scene-caption-tag">${copy.sceneVilla}</span>
+      <span class="scene-caption-tag">${copy[roomDefinition.title]}</span>
     </div>`;
-
   const scene = container.querySelector('.diorama-villa');
-  scene.style.setProperty('--scene-art', `url("${ART.villaScene}")`);
-  if (interactive && wallpaper) scene.dataset.wallpaper = wallpaper;
+  scene.style.setProperty('--scene-art', `url("${ART[roomDefinition.art]}")`);
+  if (interactive && room === 'living' && wallpaper) scene.dataset.wallpaper = wallpaper;
   const place = (element, instance, label, key) => interactive && makeMovable(element, save, 'villa', instance, label, null, key);
   if (fireplace) place(addSprite(scene, 'renovation-sprite villa-fireplace', ART.renovatedFireplace, copy.decorFireplace), 'renovation-fireplace', copy.decorFireplace, 'villa-fireplace');
   if (sofa) place(addSprite(scene, `renovation-sprite villa-sofa ${sofa === 'blue' ? 'sofa-blue' : ''}`, ART.renovatedSofa, copy.decorSofa), 'renovation-sofa', copy.decorSofa, `villa-sofa-${sofa}`);
-  if (interactive) renderPlacedDecorations(scene, save, 'villa', copy);
+  if (interactive) renderPlacedDecorations(scene, save, 'villa', copy, room);
 }
 
 export function renderGardenScene(container, save, language = 'de') {

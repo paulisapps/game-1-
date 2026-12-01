@@ -2,6 +2,8 @@
 
 ## 0. Vollbild-Garten und Villa per Finger erkunden und frei dekorieren
 - In der Villa und im Garten kann die Spielerin oder der Spieler die Vollbild-Szene mit dem Finger frei erkunden und die Ansicht durch Wischen verschieben.
+- [x] Die Villa-Erkundung umfasst mindestens Wohnzimmer, Flur, Küche und Schlafzimmer; alle vier Raumansichten sind direkt per Finger auswählbar, statt nur den bestehenden Wohnzimmerhintergrund zu zeigen.
+- [x] Der gewählte Villaraum, seine Blick-/Schwenkposition und dort platzierte Gegenstände bleiben beim Raumwechsel und nach erneutem Laden des Spiels erhalten; bestehende Villa-Dekoration ohne Raumangabe bleibt im Wohnzimmer.
 - Gegenstände aus einer zusätzlichen Dekorationsauswahl lassen sich direkt in der Szene platzieren, mit dem Finger frei verschieben und in ihrer Position speichern.
 - Die Auswahl bietet mehrere zusätzliche, passende Gegenstände für Garten und Villa; die Szenenobjekte bleiben mit den Renovierungen und gespeicherten Varianten erhalten.
 - Tapeten können direkt an der Wand angebracht werden; die vorhandenen Tapetenvarianten und Sterne-/Renovierungsfortschritte bleiben erhalten.

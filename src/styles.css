@@ -374,6 +374,10 @@ body.is-renovation-fullscreen { overflow: hidden; }
 .fullscreen-area-tabs { display: flex; width: max-content; max-width: 100%; gap: 4px; padding: 3px; border: 1px solid rgba(248, 240, 220, .28); border-radius: 13px; background: rgba(38, 50, 39, .58); backdrop-filter: blur(10px); }
 .fullscreen-area-tabs button { min-width: 92px; min-height: 35px; padding: 0 13px; border: 0; border-radius: 10px; color: #ecebd7; background: transparent; font-size: 11px; font-weight: 850; cursor: pointer; touch-action: manipulation; }
 .fullscreen-area-tabs button[aria-pressed="true"] { color: #41543c; background: #fff7e4; box-shadow: 0 2px 7px rgba(25, 36, 25, .22); }
+.villa-room-tabs { display: flex; width: min(100%, 700px); max-width: 100%; gap: 5px; margin: 0 auto; overflow-x: auto; padding: 3px; border: 1px solid rgba(248, 240, 220, .26); border-radius: 13px; background: rgba(38, 50, 39, .52); backdrop-filter: blur(10px); scrollbar-width: none; }
+.villa-room-tabs::-webkit-scrollbar { display: none; }
+.villa-room-tabs button { min-width: 0; min-height: 34px; flex: 1 0 auto; padding: 0 11px; border: 0; border-radius: 9px; color: #ecebd7; background: transparent; font-size: 10px; font-weight: 800; white-space: nowrap; cursor: pointer; touch-action: manipulation; }
+.villa-room-tabs button[aria-pressed="true"] { color: #41543c; background: #fff7e4; box-shadow: 0 2px 7px rgba(25, 36, 25, .22); }
 .fullscreen-task-panel {
   position: absolute;
   z-index: 25;

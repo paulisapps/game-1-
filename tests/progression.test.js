@@ -17,6 +17,7 @@ import {
   panScene,
   pointOnScene,
 } from '../src/scene-placement.js';
+import { VILLA_ROOMS, normalizeVillaRoom, normalizeVillaRoomPan, roomForDecoration } from '../src/villa-rooms.js';
 
 function makeSave(stars = 10) {
   return { stars, renovations: {} };
@@ -93,4 +94,18 @@ test('villa navigation has an expanded pan range without changing the garden ran
   assert.deepEqual(panScene({ x: 0, y: 0 }, 1000, -1000, 1000, 1000), { x: SCENE_PAN_LIMIT, y: -SCENE_PAN_LIMIT });
   assert.deepEqual(panScene({ x: 0, y: 0 }, 1000, -1000, 1000, 1000, VILLA_PAN_LIMIT), { x: VILLA_PAN_LIMIT, y: -VILLA_PAN_LIMIT });
   assert.deepEqual(normalizeScenePan({ x: 0.8, y: -0.8 }, VILLA_PAN_LIMIT), { x: VILLA_PAN_LIMIT, y: -VILLA_PAN_LIMIT });
+});
+
+test('villa room navigation exposes four distinct selectable interior spaces', () => {
+  assert.deepEqual(VILLA_ROOMS.map(({ id }) => id), ['living', 'hall', 'kitchen', 'bedroom']);
+  assert.equal(normalizeVillaRoom('kitchen'), 'kitchen');
+  assert.equal(normalizeVillaRoom('unknown'), 'living');
+});
+
+test('villa camera positions persist per room and old pan migrates to the living room', () => {
+  const pans = normalizeVillaRoomPan({ kitchen: { x: 0.3, y: -0.2 } }, { x: -0.25, y: 0.1 });
+  assert.deepEqual(pans.living, { x: -0.25, y: 0.1 });
+  assert.deepEqual(pans.kitchen, { x: 0.3, y: -0.2 });
+  assert.deepEqual(pans.hall, { x: 0, y: 0 });
+  assert.equal(roomForDecoration(undefined), 'living');
 });
