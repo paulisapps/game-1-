@@ -517,3 +517,21 @@ body.is-renovation-fullscreen { overflow: hidden; }
   width: 180vw;
   height: 180svh;
 }
+
+/* Villa rooms use a true equirectangular panorama in fullscreen, not the old cropped still. */
+.fullscreen-scene-canvas .diorama-villa.is-360 {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: #4a473d;
+  transform: none;
+  transform-origin: center;
+}
+.fullscreen-scene-canvas .diorama-villa.is-360::before,
+.fullscreen-scene-canvas .diorama-villa.is-360::after { display: none; }
+.fullscreen-scene-canvas .villa-panorama-view { position: absolute; z-index: 0; inset: 0; display: block; width: 100%; height: 100%; pointer-events: none; }
+.fullscreen-scene-canvas .diorama-villa.is-360 .renovated-wallpaper { display: none; }
+.fullscreen-scene-canvas .diorama-villa.is-360 .scene-caption-tag { display: none; }

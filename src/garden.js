@@ -89,7 +89,8 @@ function renderVilla(container, save, copy, interactive) {
   const sofa = room === 'living' && ['blue', 'moss'].includes(renovationVariant(save, 'sofa')) ? renovationVariant(save, 'sofa') : '';
   const fireplace = room === 'living' && renovationVariant(save, 'fireplace') === 'warm' ? 'warm' : '';
   container.innerHTML = `
-    <div class="diorama diorama-villa villa-room-${room} ${interactive ? 'is-pannable' : ''} ${room === 'living' && wallpaper ? `wallpaper-${wallpaper}` : ''} ${sofa ? `has-sofa sofa-${sofa}` : ''} ${fireplace ? 'has-fireplace' : ''}" data-villa-room="${room}" role="${interactive ? 'group' : 'img'}" aria-label="${copy[roomDefinition.title]} – ${copy.villaAlt}">
+    <div class="diorama diorama-villa villa-room-${room} ${interactive ? 'is-pannable is-360' : ''} ${room === 'living' && wallpaper ? `wallpaper-${wallpaper}` : ''} ${sofa ? `has-sofa sofa-${sofa}` : ''} ${fireplace ? 'has-fireplace' : ''}" data-villa-room="${room}" role="${interactive ? 'group' : 'img'}" aria-label="${copy[roomDefinition.title]} – ${copy.villaAlt}">
+      ${interactive ? '<canvas class="villa-panorama-view" aria-hidden="true"></canvas>' : ''}
       <div class="renovated-wallpaper" aria-hidden="true"></div>
       <div class="renovated-rug" aria-hidden="true"></div>
       <span class="scene-caption-tag">${copy[roomDefinition.title]}</span>

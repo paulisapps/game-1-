@@ -22,7 +22,8 @@ import {
   pointOnScene,
   scenePanLimit,
 } from '../src/scene-placement.js';
-import { VILLA_ROOMS, normalizeVillaRoom, normalizeVillaRoomPan, normalizeVillaRoomZoom, roomForDecoration } from '../src/villa-rooms.js';
+import { PANORAMA_PITCH_LIMIT, normalizePanoramaView, panoramaFallbackYawPosition, panoramaFov, panoramaPositionFromScreen, panoramaViewAfterDrag, projectPanoramaPosition } from '../src/panorama.js';
+import { VILLA_ROOMS, normalizeVillaRoom, normalizeVillaRoomPan, normalizeVillaRoomViews, normalizeVillaRoomZoom, roomForDecoration } from '../src/villa-rooms.js';
 
 function makeSave(stars = 10) {
   return { stars, renovations: {} };
@@ -141,4 +142,39 @@ test('villa zoom is saved independently per room and migrates the legacy living-
   assert.equal(zooms.hall, 1);
   const pans = normalizeVillaRoomPan({ living: { x: 9, y: 0 } }, {}, zooms);
   assert.equal(pans.living.x, scenePanLimit(2.1, VILLA_PAN_LIMIT));
+});
+
+test('villa panoramas rotate through 360 degrees and clamp vertical camera tilt', () => {
+  assert.deepEqual(normalizePanoramaView({ yaw: -30, pitch: 90 }), { yaw: 330, pitch: PANORAMA_PITCH_LIMIT });
+  assert.deepEqual(panoramaViewAfterDrag({ yaw: 350, pitch: 5 }, 200, 11, 400, 220), { yaw: 260, pitch: 10.5 });
+  assert.equal(panoramaViewAfterDrag({ yaw: 0, pitch: 0 }, -1200, 900, 400, 200).yaw, 180);
+  assert.equal(panoramaViewAfterDrag({ yaw: 0, pitch: 0 }, 0, 900, 400, 200).pitch, PANORAMA_PITCH_LIMIT);
+  assert.ok(panoramaFov(2.6) < panoramaFov(1));
+});
+
+test('panorama screen coordinates map back to their saved room positions', () => {
+  const view = { yaw: 45, pitch: 10 };
+  const position = panoramaPositionFromScreen(200, 400, { left: 0, top: 0, width: 400, height: 800 }, view, 1);
+  const projected = projectPanoramaPosition(position, view, 1, 400, 800);
+  assert.ok(projected);
+  assert.equal(projected.visible, true);
+  assert.ok(Math.abs(projected.x - 200) < 1e-8);
+  assert.ok(Math.abs(projected.y - 400) < 1e-8);
+});
+
+test('each villa room receives a distinct panorama and keeps its own camera position', () => {
+  assert.deepEqual(VILLA_ROOMS.map(({ panorama }) => panorama), ['villaLiving360', 'villaHall360', 'villaKitchen360', 'villaBedroom360']);
+  const views = normalizeVillaRoomViews({ living: { yaw: 70, pitch: 14 }, kitchen: { yaw: 260, pitch: -22 } });
+  assert.deepEqual(views.living, { yaw: 70, pitch: 14 });
+  assert.deepEqual(views.kitchen, { yaw: 260, pitch: -22 });
+  assert.deepEqual(views.hall, { yaw: 0, pitch: 0 });
+});
+
+test('CSS panorama fallback preserves the 360-degree yaw mapping', () => {
+  const center = panoramaFallbackYawPosition(0);
+  const quarterTurn = panoramaFallbackYawPosition(90);
+  assert.ok(Math.abs(center - 50) < 1e-10);
+  assert.ok(quarterTurn > center);
+  assert.ok(Math.abs(panoramaFallbackYawPosition(360) - center) < 1e-10);
+  assert.ok(panoramaFallbackYawPosition(270) < center);
 });

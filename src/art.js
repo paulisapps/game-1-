@@ -16,6 +16,10 @@ import villaScene from '../assets/2d/renovation/villa-fullscreen.jpg';
 import villaHall from '../assets/2d/renovation/villa-hall-optimized.jpg';
 import villaKitchen from '../assets/2d/renovation/villa-kitchen-optimized.jpg';
 import villaBedroom from '../assets/2d/renovation/villa-bedroom-optimized.jpg';
+import villaLiving360 from '../assets/2d/panorama/villa-living-360.jpg';
+import villaHall360 from '../assets/2d/panorama/villa-hall-360.jpg';
+import villaKitchen360 from '../assets/2d/panorama/villa-kitchen-360.jpg';
+import villaBedroom360 from '../assets/2d/panorama/villa-bedroom-360.jpg';
 import renovatedOak from '../assets/2d/renovation/oak-tree.webp';
 import renovatedCherry from '../assets/2d/renovation/cherry-tree.webp';
 import renovatedWildflowers from '../assets/2d/renovation/wildflower-bed.webp';
@@ -43,6 +47,10 @@ export const ART = Object.freeze({
   villaHall,
   villaKitchen,
   villaBedroom,
+  villaLiving360,
+  villaHall360,
+  villaKitchen360,
+  villaBedroom360,
   renovatedOak,
   renovatedCherry,
   renovatedWildflowers,
