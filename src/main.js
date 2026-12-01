@@ -8,7 +8,8 @@ import { decorationsForArea, getDecoration } from './decorations.js';
 import { applyRenovation, initialVariant, isRenovated, tasksForArea } from './progression.js';
 import { clampScenePosition, GARDEN_PAN_LIMIT, normalizeScenePan, normalizeSceneZoom, panScene, pinchSceneView, pointOnScene, scenePanLimit, VILLA_PAN_LIMIT } from './scene-placement.js';
 import { VILLA_ROOMS, normalizeVillaRoom, normalizeVillaRoomPan, normalizeVillaRoomViews, normalizeVillaRoomZoom, roomForDecoration } from './villa-rooms.js';
-import { bindPanoramaOverlays, createPanoramaViewer, normalizePanoramaView, panoramaPositionFromScreen, panoramaViewAfterDrag } from './panorama.js';
+import { DEFAULT_GARDEN_LOCATION, GARDEN_LOCATIONS, getGardenLocation, normalizeGardenLocation, normalizeGardenLocationZooms, normalizeGardenViews } from './garden-locations.js';
+import { bindPanoramaOverlays, createPanoramaViewer, panoramaPositionFromScreen, panoramaViewAfterDrag } from './panorama.js';
 
 const SAVE_KEY = 'gertrudes-greinwald-garden-save-v2';
 const LEGACY_SAVE_KEY = 'gertrudes-greinwald-garden-save-v1';
@@ -18,7 +19,10 @@ const DEFAULT_SAVE = Object.freeze({
   puzzleLevel: 1,
   language: 'de',
   activeScene: 'garden',
+  gardenLocation: DEFAULT_GARDEN_LOCATION,
   gardenView: { yaw: 0, pitch: 0 },
+  gardenViews: { lawn: { yaw: 0, pitch: 0 }, fountain: { yaw: 0, pitch: 0 }, terrace: { yaw: 0, pitch: 0 } },
+  gardenZooms: { lawn: 1, fountain: 1, terrace: 1 },
   villaRoom: 'living',
   villaRoomView: { living: { yaw: 0, pitch: 0 }, hall: { yaw: 0, pitch: 0 }, kitchen: { yaw: 0, pitch: 0 }, bedroom: { yaw: 0, pitch: 0 } },
   villaRoomPan: { living: { x: 0, y: 0 }, hall: { x: 0, y: 0 }, kitchen: { x: 0, y: 0 }, bedroom: { x: 0, y: 0 } },
@@ -48,11 +52,14 @@ function validLanguage(language) {
 
 function normalizedSave(value = {}) {
   const activeScene = value.activeScene === 'villa' ? 'villa' : 'garden';
-  const gardenView = normalizePanoramaView(value.gardenView);
+  const gardenLocation = normalizeGardenLocation(value.gardenLocation);
+  const gardenViews = normalizeGardenViews(value.gardenViews, value.gardenView);
+  const gardenZooms = normalizeGardenLocationZooms(value.gardenZooms, value.sceneZoom?.garden);
+  const gardenView = gardenViews[gardenLocation];
   const villaRoom = normalizeVillaRoom(value.villaRoom);
   const villaRoomView = normalizeVillaRoomViews(value.villaRoomView);
   const villaRoomZoom = normalizeVillaRoomZoom(value.villaRoomZoom, value.sceneZoom?.villa);
-  const sceneZoom = { garden: normalizeSceneZoom(value.sceneZoom?.garden), villa: villaRoomZoom[villaRoom] };
+  const sceneZoom = { garden: gardenZooms[gardenLocation], villa: villaRoomZoom[villaRoom] };
   const villaRoomPan = normalizeVillaRoomPan(value.villaRoomPan, value.scenePan?.villa, villaRoomZoom);
   const renovations = value.renovations && typeof value.renovations === 'object' ? value.renovations : {};
   return {
@@ -63,7 +70,10 @@ function normalizedSave(value = {}) {
     puzzleLevel: Math.max(1, Math.floor(Number(value.puzzleLevel) || Number(value.level) || 1)),
     language: validLanguage(value.language),
     activeScene,
+    gardenLocation,
     gardenView,
+    gardenViews,
+    gardenZooms,
     villaRoom,
     villaRoomView,
     villaRoomPan,
@@ -133,7 +143,7 @@ function persist() {
 }
 
 function activeSceneZoom() {
-  return save.activeScene === 'villa' ? save.villaRoomZoom[save.villaRoom] : save.sceneZoom.garden;
+  return save.activeScene === 'villa' ? save.villaRoomZoom[save.villaRoom] : save.gardenZooms[save.gardenLocation];
 }
 
 function activeScenePan() {
@@ -171,6 +181,8 @@ function saveActivePanoramaView(view, zoom) {
     save.sceneZoom.villa = zoom;
   } else {
     save.gardenView = { ...view };
+    save.gardenViews[save.gardenLocation] = { ...view };
+    save.gardenZooms[save.gardenLocation] = zoom;
     save.sceneZoom.garden = zoom;
   }
   persist();
@@ -309,8 +321,16 @@ function renderVillaRoomTabs(copy) {
   </div>`;
 }
 
+function renderGardenLocationTabs(copy) {
+  if (save.activeScene !== 'garden') return '';
+  return `<div class="garden-location-tabs" role="group" aria-label="${copy.gardenLocations}">
+    ${GARDEN_LOCATIONS.map((location) => `<button type="button" data-garden-location-tab="${location.id}" aria-pressed="${save.gardenLocation === location.id}">${copy[location.title]}</button>`).join('')}
+  </div>`;
+}
+
 function renderFullscreen(copy, currentIsGarden) {
   const currentRoom = VILLA_ROOMS.find(({ id }) => id === save.villaRoom) || VILLA_ROOMS[0];
+  const currentGardenLocation = getGardenLocation(save.gardenLocation);
   appRoot.innerHTML = `
     <section class="renovation-fullscreen" role="dialog" aria-modal="true" aria-labelledby="fullscreenTitle">
       <div id="fullscreenSceneCanvas" class="fullscreen-scene-canvas"></div>
@@ -324,6 +344,7 @@ function renderFullscreen(copy, currentIsGarden) {
           <button type="button" data-scene="garden" aria-pressed="${currentIsGarden}">${copy.garden}</button>
           <button type="button" data-scene="villa" aria-pressed="${!currentIsGarden}">${copy.villa}</button>
         </div>
+        ${renderGardenLocationTabs(copy)}
         ${renderVillaRoomTabs(copy)}
       </header>
       <section class="fullscreen-task-panel${fullscreenTasksCollapsed ? ' is-collapsed' : ''}" aria-label="${currentIsGarden ? copy.gardenTasks : copy.villaTasks}">
@@ -346,8 +367,9 @@ function renderFullscreen(copy, currentIsGarden) {
     const villaPanorama = save.activeScene === 'villa';
     const panoramaCanvas = scene.querySelector(villaPanorama ? '.villa-panorama-view' : '.garden-panorama-view');
     if (panoramaCanvas) {
-      const viewer = createPanoramaViewer(panoramaCanvas, ART[villaPanorama ? currentRoom.panorama : 'garden360'],
-        villaPanorama ? save.villaRoomView[save.villaRoom] : save.gardenView, activeSceneZoom(), scene.dataset.wallpaper || '');
+      const panoramaAsset = ART[villaPanorama ? currentRoom.panorama : currentGardenLocation.panorama];
+      const panoramaView = villaPanorama ? save.villaRoomView[save.villaRoom] : save.gardenViews[currentGardenLocation.id];
+      const viewer = createPanoramaViewer(panoramaCanvas, panoramaAsset, panoramaView, activeSceneZoom(), scene.dataset.wallpaper || '');
       const updateOverlays = bindPanoramaOverlays(scene, save, villaPanorama ? save.villaRoom : undefined, villaPanorama ? 'villa' : 'garden');
       updateOverlays(viewer.getView(), viewer.getZoom());
       viewer.setResizeHandler(() => updateOverlays(viewer.getView(), viewer.getZoom()));
@@ -660,6 +682,23 @@ appRoot.addEventListener('click', (event) => {
     persist();
     renderApp();
     match3?.setLanguage(save.language);
+    return;
+  }
+
+  const gardenLocationButton = event.target.closest('[data-garden-location-tab]');
+  if (gardenLocationButton) {
+    const locationId = normalizeGardenLocation(gardenLocationButton.dataset.gardenLocationTab);
+    if (locationId === save.gardenLocation) return;
+    save.gardenLocation = locationId;
+    save.gardenView = { ...save.gardenViews[locationId] };
+    save.sceneZoom.garden = save.gardenZooms[locationId];
+    persist();
+    appRoot.querySelectorAll('[data-garden-location-tab]').forEach((button) => {
+      button.setAttribute('aria-pressed', String(button.dataset.gardenLocationTab === locationId));
+    });
+    const destination = getGardenLocation(locationId);
+    if (activePanoramaViewer) activePanoramaViewer.setSource(ART[destination.panorama], save.gardenViews[locationId], save.gardenZooms[locationId]);
+    else renderApp();
     return;
   }
 

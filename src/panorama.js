@@ -210,7 +210,9 @@ export function createPanoramaViewer(canvas, source, initialView = {}, initialZo
   let wallpaperVariant = wallpaper;
   const stage = canvas.parentElement;
   const gl = canvas.getContext('webgl', { alpha: false, antialias: false, powerPreference: 'low-power' });
-  const image = new Image();
+  let image = null;
+  let sourceUrl = source;
+  let imageLoadSequence = 0;
   let drawFrame = () => {};
   let uploadTexture = () => {};
   let fallback = false;
@@ -219,10 +221,10 @@ export function createPanoramaViewer(canvas, source, initialView = {}, initialZo
 
   const wallpaperCode = () => wallpaperVariant === 'sage' ? 1 : wallpaperVariant === 'rose' ? 2 : 0;
   const drawFallback = () => {
-    if (!fallback || !image.complete || !image.naturalWidth) return;
+    if (!fallback || !image || !image.complete || !image.naturalWidth) return;
     const yawPosition = panoramaFallbackYawPosition(view.yaw, zoom);
     const zoomScale = `${Math.round(360 / panoramaFov(zoom) * 100)}% auto`;
-    stage.style.backgroundImage = `url("${source}")`;
+    stage.style.backgroundImage = `url("${sourceUrl}")`;
     stage.style.backgroundSize = zoomScale;
     stage.style.backgroundPosition = `${yawPosition}% ${50 + view.pitch / 180 * 100}%`;
     stage.style.backgroundRepeat = 'repeat-x';
@@ -264,7 +266,7 @@ export function createPanoramaViewer(canvas, source, initialView = {}, initialZo
       gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, gl.RGB, gl.UNSIGNED_BYTE, image);
     };
     drawFrame = () => {
-      if (!image.complete || !image.naturalWidth || !canvas.isConnected) return;
+      if (!image || !image.complete || !image.naturalWidth || !canvas.isConnected) return;
       const bounds = canvas.getBoundingClientRect();
       const ratio = Math.min(window.devicePixelRatio || 1, 1.5);
       const width = Math.max(1, Math.round(bounds.width * ratio));
@@ -299,12 +301,29 @@ export function createPanoramaViewer(canvas, source, initialView = {}, initialZo
     });
     observer.observe(stage);
   }
-  image.onload = () => {
-    if (!fallback) uploadTexture();
-    drawFrame();
-    drawFallback();
+  const loadImage = (nextSource, nextView, nextZoom, travelling = false) => {
+    const sequence = ++imageLoadSequence;
+    if (travelling) stage.classList.add('is-traveling');
+    const nextImage = new Image();
+    nextImage.onload = () => {
+      if (sequence !== imageLoadSequence) return;
+      image = nextImage;
+      sourceUrl = nextSource;
+      view = normalizePanoramaView(nextView);
+      zoom = normalizeSceneZoom(nextZoom);
+      if (!fallback) uploadTexture();
+      drawFrame();
+      drawFallback();
+      resizeHandler();
+      stage.classList.remove('is-traveling');
+    };
+    nextImage.onerror = () => {
+      if (sequence !== imageLoadSequence) return;
+      stage.classList.remove('is-traveling');
+    };
+    nextImage.src = nextSource;
   };
-  image.src = source;
+  loadImage(source, view, zoom);
 
   const setView = (nextView, nextZoom = zoom) => {
     view = normalizePanoramaView(nextView);
@@ -312,11 +331,25 @@ export function createPanoramaViewer(canvas, source, initialView = {}, initialZo
     drawFrame();
     drawFallback();
   };
+  const setSource = (nextSource, nextView = view, nextZoom = zoom) => {
+    if (typeof nextSource !== 'string' || !nextSource) return;
+    if (nextSource === sourceUrl && image?.complete) {
+      imageLoadSequence += 1;
+      stage.classList.remove('is-traveling');
+      setView(nextView, nextZoom);
+      return;
+    }
+    loadImage(nextSource, nextView, nextZoom, true);
+  };
   const setWallpaper = (nextWallpaper) => {
     wallpaperVariant = nextWallpaper;
     drawFrame();
   };
   const setResizeHandler = (handler) => { resizeHandler = typeof handler === 'function' ? handler : () => {}; };
-  const destroy = () => observer?.disconnect();
-  return { setView, setWallpaper, setResizeHandler, getView: () => ({ ...view }), getZoom: () => zoom, destroy };
+  const destroy = () => {
+    imageLoadSequence += 1;
+    observer?.disconnect();
+    stage.classList.remove('is-traveling');
+  };
+  return { setView, setSource, setWallpaper, setResizeHandler, getView: () => ({ ...view }), getZoom: () => zoom, destroy };
 }

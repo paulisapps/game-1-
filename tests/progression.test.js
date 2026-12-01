@@ -24,6 +24,7 @@ import {
 } from '../src/scene-placement.js';
 import { PANORAMA_PITCH_LIMIT, normalizePanoramaView, panoramaFallbackYawPosition, panoramaFov, panoramaPositionFromScreen, panoramaViewAfterDrag, projectPanoramaPosition } from '../src/panorama.js';
 import { VILLA_ROOMS, normalizeVillaRoom, normalizeVillaRoomPan, normalizeVillaRoomViews, normalizeVillaRoomZoom, roomForDecoration } from '../src/villa-rooms.js';
+import { GARDEN_LOCATIONS, normalizeGardenLocation, normalizeGardenLocationZooms, normalizeGardenViews } from '../src/garden-locations.js';
 
 function makeSave(stars = 10) {
   return { stars, renovations: {} };
@@ -168,6 +169,25 @@ test('each villa room receives a distinct panorama and keeps its own camera posi
   assert.deepEqual(views.living, { yaw: 70, pitch: 14 });
   assert.deepEqual(views.kitchen, { yaw: 260, pitch: -22 });
   assert.deepEqual(views.hall, { yaw: 0, pitch: 0 });
+});
+
+test('garden navigation exposes three locations with independent camera positions and zoom', () => {
+  assert.deepEqual(GARDEN_LOCATIONS.map(({ id }) => id), ['lawn', 'fountain', 'terrace']);
+  assert.equal(normalizeGardenLocation('fountain'), 'fountain');
+  assert.equal(normalizeGardenLocation('unknown'), 'lawn');
+  const views = normalizeGardenViews({ fountain: { yaw: 370, pitch: -80 } }, { yaw: 45, pitch: 8 });
+  assert.deepEqual(views.lawn, { yaw: 45, pitch: 8 });
+  assert.deepEqual(views.fountain, { yaw: 10, pitch: -PANORAMA_PITCH_LIMIT });
+  assert.deepEqual(views.terrace, { yaw: 0, pitch: 0 });
+  const zooms = normalizeGardenLocationZooms({ terrace: 2.2 }, 1.7);
+  assert.equal(zooms.lawn, 1.7);
+  assert.equal(zooms.fountain, 1);
+  assert.equal(zooms.terrace, 2.2);
+});
+
+test('existing garden camera settings migrate to the original lawn panorama', () => {
+  assert.deepEqual(normalizeGardenViews(undefined, { yaw: 225, pitch: -14 }).lawn, { yaw: 225, pitch: -14 });
+  assert.equal(normalizeGardenLocationZooms(undefined, 2.4).lawn, 2.4);
 });
 
 test('CSS panorama fallback preserves the 360-degree yaw mapping', () => {

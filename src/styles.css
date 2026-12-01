@@ -347,7 +347,8 @@ body.is-renovation-fullscreen { overflow: hidden; }
   background: linear-gradient(180deg, rgba(29, 41, 32, .88), rgba(29, 41, 32, .56) 72%, transparent);
 }
 .fullscreen-topline,
-.fullscreen-area-tabs { width: min(100%, 700px); margin: 0 auto; }
+.fullscreen-area-tabs,
+.garden-location-tabs { width: min(100%, 700px); margin: 0 auto; }
 .fullscreen-topline { display: flex; align-items: center; gap: 9px; }
 .fullscreen-back {
   display: flex;
@@ -374,6 +375,10 @@ body.is-renovation-fullscreen { overflow: hidden; }
 .fullscreen-area-tabs { display: flex; width: max-content; max-width: 100%; gap: 4px; padding: 3px; border: 1px solid rgba(248, 240, 220, .28); border-radius: 13px; background: rgba(38, 50, 39, .58); backdrop-filter: blur(10px); }
 .fullscreen-area-tabs button { min-width: 92px; min-height: 35px; padding: 0 13px; border: 0; border-radius: 10px; color: #ecebd7; background: transparent; font-size: 11px; font-weight: 850; cursor: pointer; touch-action: manipulation; }
 .fullscreen-area-tabs button[aria-pressed="true"] { color: #41543c; background: #fff7e4; box-shadow: 0 2px 7px rgba(25, 36, 25, .22); }
+.garden-location-tabs { display: flex; max-width: 100%; gap: 5px; overflow-x: auto; padding: 3px; border: 1px solid rgba(248, 240, 220, .26); border-radius: 13px; background: rgba(38, 50, 39, .52); backdrop-filter: blur(10px); scrollbar-width: none; }
+.garden-location-tabs::-webkit-scrollbar { display: none; }
+.garden-location-tabs button { min-width: 0; min-height: 34px; flex: 1 0 auto; padding: 0 11px; border: 0; border-radius: 9px; color: #ecebd7; background: transparent; font-size: 10px; font-weight: 800; white-space: nowrap; cursor: pointer; touch-action: manipulation; }
+.garden-location-tabs button[aria-pressed="true"] { color: #41543c; background: #fff7e4; box-shadow: 0 2px 7px rgba(25, 36, 25, .22); }
 .villa-room-tabs { display: flex; width: min(100%, 700px); max-width: 100%; gap: 5px; margin: 0 auto; overflow-x: auto; padding: 3px; border: 1px solid rgba(248, 240, 220, .26); border-radius: 13px; background: rgba(38, 50, 39, .52); backdrop-filter: blur(10px); scrollbar-width: none; }
 .villa-room-tabs::-webkit-scrollbar { display: none; }
 .villa-room-tabs button { min-width: 0; min-height: 34px; flex: 1 0 auto; padding: 0 11px; border: 0; border-radius: 9px; color: #ecebd7; background: transparent; font-size: 10px; font-weight: 800; white-space: nowrap; cursor: pointer; touch-action: manipulation; }
@@ -532,8 +537,17 @@ body.is-renovation-fullscreen { overflow: hidden; }
 }
 .fullscreen-scene-canvas .diorama.is-360::before,
 .fullscreen-scene-canvas .diorama.is-360::after { display: none; }
-.fullscreen-scene-canvas .villa-panorama-view { position: absolute; z-index: 0; inset: 0; display: block; width: 100%; height: 100%; pointer-events: none; }
-.fullscreen-scene-canvas .garden-panorama-view { position: absolute; z-index: 0; inset: 0; display: block; width: 100%; height: 100%; pointer-events: none; }
+.fullscreen-scene-canvas .villa-panorama-view,
+.fullscreen-scene-canvas .garden-panorama-view { position: absolute; z-index: 0; inset: 0; display: block; width: 100%; height: 100%; pointer-events: none; transition: opacity .22s ease; }
+.fullscreen-scene-canvas .diorama.is-traveling .villa-panorama-view,
+.fullscreen-scene-canvas .diorama.is-traveling .garden-panorama-view { opacity: .28; }
+.fullscreen-scene-canvas .diorama.panorama-fallback { transition: filter .22s ease; }
+.fullscreen-scene-canvas .diorama.panorama-fallback.is-traveling { filter: brightness(.64); }
+@media (prefers-reduced-motion: reduce) {
+  .fullscreen-scene-canvas .villa-panorama-view,
+  .fullscreen-scene-canvas .garden-panorama-view,
+  .fullscreen-scene-canvas .diorama.panorama-fallback { transition-duration: .01ms; }
+}
 .fullscreen-scene-canvas .diorama-garden.is-360 .scene-garden-path { display: none; }
 .fullscreen-scene-canvas .diorama-villa.is-360 .renovated-wallpaper { display: none; }
 .fullscreen-scene-canvas .diorama-villa.is-360 .scene-caption-tag { display: none; }
