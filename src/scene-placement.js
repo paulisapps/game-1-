@@ -1,6 +1,7 @@
 export const SCENE_POSITION_MIN = 4;
 export const SCENE_POSITION_MAX = 96;
 export const SCENE_PAN_LIMIT = 0.15;
+export const GARDEN_PAN_LIMIT = 0.42;
 export const VILLA_PAN_LIMIT = 0.42;
 
 export function clampScenePosition(value, fallback = 50) {

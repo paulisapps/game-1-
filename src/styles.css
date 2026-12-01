@@ -502,6 +502,14 @@ body.is-renovation-fullscreen { overflow: hidden; }
   .renovation-sprite { transition: none; }
 }
 
+/* Garden navigation: a large touch-pannable stage reveals more of the existing garden artwork. */
+.fullscreen-scene-canvas .diorama-garden.is-pannable {
+  top: -40svh;
+  left: -40vw;
+  width: 180vw;
+  height: 180svh;
+}
+
 /* Villa-only navigation: use a larger scene stage so touch swipes can traverse the room. */
 .fullscreen-scene-canvas .diorama-villa.is-pannable {
   top: -40svh;

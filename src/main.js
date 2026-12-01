@@ -6,7 +6,7 @@ import { copyFor, localized } from './localization.js';
 import { ART } from './art.js';
 import { decorationsForArea, getDecoration } from './decorations.js';
 import { applyRenovation, initialVariant, isRenovated, tasksForArea } from './progression.js';
-import { clampScenePosition, normalizeScenePan, panScene, pointOnScene, VILLA_PAN_LIMIT } from './scene-placement.js';
+import { clampScenePosition, GARDEN_PAN_LIMIT, normalizeScenePan, panScene, pointOnScene, VILLA_PAN_LIMIT } from './scene-placement.js';
 import { VILLA_ROOMS, normalizeVillaRoom, normalizeVillaRoomPan, roomForDecoration } from './villa-rooms.js';
 
 const SAVE_KEY = 'gertrudes-greinwald-garden-save-v2';
@@ -60,7 +60,7 @@ function normalizedSave(value = {}) {
       villa: normalizeDecorations(value.decorations?.villa, 'villa'),
     },
     scenePan: {
-      garden: normalizeScenePan(value.scenePan?.garden),
+      garden: normalizeScenePan(value.scenePan?.garden, GARDEN_PAN_LIMIT),
       villa: villaRoomPan[villaRoom],
     },
     legacyDecor: Array.isArray(value.legacyDecor) ? value.legacyDecor : [],
@@ -281,7 +281,7 @@ function renderFullscreen(copy, currentIsGarden) {
   renderGardenScene(appRoot.querySelector('#fullscreenSceneCanvas'), save, save.language);
   const scene = appRoot.querySelector('.fullscreen-scene-canvas .diorama');
   if (scene) {
-    const panLimit = save.activeScene === 'villa' ? VILLA_PAN_LIMIT : undefined;
+    const panLimit = save.activeScene === 'villa' ? VILLA_PAN_LIMIT : GARDEN_PAN_LIMIT;
     const savedPan = save.activeScene === 'villa' ? save.villaRoomPan[save.villaRoom] : save.scenePan.garden;
     const pan = normalizeScenePan(savedPan, panLimit);
     scene.style.setProperty('--scene-pan-x', `${pan.x * window.innerWidth}px`);
@@ -342,7 +342,7 @@ function attachSceneGestures(canvas, stage) {
       gesture.movable.classList.add('is-being-moved');
       gesture.point = point;
     } else {
-      const panLimit = save.activeScene === 'villa' ? VILLA_PAN_LIMIT : undefined;
+      const panLimit = save.activeScene === 'villa' ? VILLA_PAN_LIMIT : GARDEN_PAN_LIMIT;
       gesture.pan = panScene(gesture.startPan, dx, dy, window.innerWidth, window.innerHeight, panLimit);
       stage.style.setProperty('--scene-pan-x', `${gesture.pan.x * window.innerWidth}px`);
       stage.style.setProperty('--scene-pan-y', `${gesture.pan.y * window.innerHeight}px`);

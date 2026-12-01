@@ -10,6 +10,7 @@ import {
   tasksForArea,
 } from '../src/progression.js';
 import {
+  GARDEN_PAN_LIMIT,
   SCENE_PAN_LIMIT,
   VILLA_PAN_LIMIT,
   clampScenePosition,
@@ -90,7 +91,12 @@ test('scene panning is normalized and clamped to a reachable range', () => {
   assert.deepEqual(normalizeScenePan({ x: 4, y: -4 }), { x: SCENE_PAN_LIMIT, y: -SCENE_PAN_LIMIT });
 });
 
-test('villa navigation has an expanded pan range without changing the garden range', () => {
+test('garden navigation has an expanded pan range for touch exploration', () => {
+  assert.deepEqual(panScene({ x: 0, y: 0 }, 1000, -1000, 1000, 1000, GARDEN_PAN_LIMIT), { x: GARDEN_PAN_LIMIT, y: -GARDEN_PAN_LIMIT });
+  assert.deepEqual(normalizeScenePan({ x: 0.8, y: -0.8 }, GARDEN_PAN_LIMIT), { x: GARDEN_PAN_LIMIT, y: -GARDEN_PAN_LIMIT });
+});
+
+test('villa navigation keeps its own expanded pan range', () => {
   assert.deepEqual(panScene({ x: 0, y: 0 }, 1000, -1000, 1000, 1000), { x: SCENE_PAN_LIMIT, y: -SCENE_PAN_LIMIT });
   assert.deepEqual(panScene({ x: 0, y: 0 }, 1000, -1000, 1000, 1000, VILLA_PAN_LIMIT), { x: VILLA_PAN_LIMIT, y: -VILLA_PAN_LIMIT });
   assert.deepEqual(normalizeScenePan({ x: 0.8, y: -0.8 }, VILLA_PAN_LIMIT), { x: VILLA_PAN_LIMIT, y: -VILLA_PAN_LIMIT });
