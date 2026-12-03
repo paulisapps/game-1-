@@ -24,6 +24,7 @@ import {
 } from '../src/scene-placement.js';
 import { PANORAMA_PITCH_LIMIT, normalizePanoramaView, panoramaFallbackYawPosition, panoramaFov, panoramaPositionFromScreen, panoramaViewAfterDrag, projectPanoramaPosition } from '../src/panorama.js';
 import { VILLA_ROOMS, normalizeVillaRoom, normalizeVillaRoomPan, normalizeVillaRoomViews, normalizeVillaRoomZoom, roomForDecoration } from '../src/villa-rooms.js';
+import { VILLA_ROOM_LOCATIONS, getVillaRoomLocation, normalizeVillaRoomLocation, normalizeVillaRoomLocations, normalizeVillaRoomLocationViews, normalizeVillaRoomLocationZooms } from '../src/villa-locations.js';
 import { GARDEN_LOCATIONS, normalizeGardenLocation, normalizeGardenLocationZooms, normalizeGardenViews } from '../src/garden-locations.js';
 
 function makeSave(stars = 10) {
@@ -169,6 +170,35 @@ test('each villa room receives a distinct panorama and keeps its own camera posi
   assert.deepEqual(views.living, { yaw: 70, pitch: 14 });
   assert.deepEqual(views.kitchen, { yaw: 260, pitch: -22 });
   assert.deepEqual(views.hall, { yaw: 0, pitch: 0 });
+});
+
+test('villa location navigation adds a second living-room panorama without replacing other rooms', () => {
+  assert.deepEqual(VILLA_ROOM_LOCATIONS.living.map(({ id }) => id), ['center', 'window']);
+  assert.equal(getVillaRoomLocation('living', 'window').panorama, 'villaLivingSide');
+  assert.equal(normalizeVillaRoomLocation('living', 'unknown'), 'center');
+  assert.deepEqual(VILLA_ROOMS.filter(({ id }) => id !== 'living').map(({ id }) => VILLA_ROOM_LOCATIONS[id].map(({ id: locationId }) => locationId)), [['center'], ['center'], ['center']]);
+});
+
+test('villa location camera settings migrate prior room views and preserve independent view and zoom values', () => {
+  const locations = normalizeVillaRoomLocations({ living: 'window', hall: 'missing' });
+  assert.deepEqual(locations, { living: 'window', hall: 'center', kitchen: 'center', bedroom: 'center' });
+
+  const views = normalizeVillaRoomLocationViews(
+    { living: { window: { yaw: 270, pitch: 8 } } },
+    { living: { yaw: 40, pitch: -6 }, hall: { yaw: 155, pitch: 12 } },
+  );
+  assert.deepEqual(views.living.center, { yaw: 40, pitch: -6 });
+  assert.deepEqual(views.living.window, { yaw: 270, pitch: 8 });
+  assert.deepEqual(views.hall.center, { yaw: 155, pitch: 12 });
+
+  const zooms = normalizeVillaRoomLocationZooms(
+    { living: { window: 2.1 } },
+    { living: 1.4, kitchen: 1.7 },
+  );
+  assert.equal(zooms.living.center, 1.4);
+  assert.equal(zooms.living.window, 2.1);
+  assert.equal(zooms.kitchen.center, 1.7);
+  assert.equal(zooms.bedroom.center, 1);
 });
 
 test('garden navigation exposes three locations with independent camera positions and zoom', () => {

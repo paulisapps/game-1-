@@ -17,6 +17,7 @@ import villaHall from '../assets/2d/renovation/villa-hall-optimized.jpg';
 import villaKitchen from '../assets/2d/renovation/villa-kitchen-optimized.jpg';
 import villaBedroom from '../assets/2d/renovation/villa-bedroom-optimized.jpg';
 import villaLiving360 from '../assets/2d/panorama/villa-living-360.jpg';
+import villaLivingSide from '../assets/2d/panorama/villa-living-side.jpg';
 import garden360 from '../assets/2d/panorama/garden-360.jpg';
 import gardenFountainView from '../assets/2d/panorama/garden-fountain-view.jpg';
 import gardenTerraceView from '../assets/2d/panorama/garden-terrace-view.jpg';
@@ -51,6 +52,7 @@ export const ART = Object.freeze({
   villaKitchen,
   villaBedroom,
   villaLiving360,
+  villaLivingSide,
   garden360,
   gardenFountainView,
   gardenTerraceView,
