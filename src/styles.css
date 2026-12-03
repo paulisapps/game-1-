@@ -551,3 +551,88 @@ body.is-renovation-fullscreen { overflow: hidden; }
 .fullscreen-scene-canvas .diorama-garden.is-360 .scene-garden-path { display: none; }
 .fullscreen-scene-canvas .diorama-villa.is-360 .renovated-wallpaper { display: none; }
 .fullscreen-scene-canvas .diorama-villa.is-360 .scene-caption-tag { display: none; }
+
+/* Walkable Villa: a continuous 3D interior with direct-touch movement controls. */
+.fullscreen-scene-canvas .diorama-villa.is-walkable {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: #857c69;
+  transform: none;
+  touch-action: none;
+}
+.fullscreen-scene-canvas .diorama-villa.is-walkable::before,
+.fullscreen-scene-canvas .diorama-villa.is-walkable::after { display: none; }
+.fullscreen-scene-canvas .diorama-villa.is-walkable .renovated-wallpaper,
+.fullscreen-scene-canvas .diorama-villa.is-walkable .renovated-rug,
+.fullscreen-scene-canvas .diorama-villa.is-walkable > .renovation-sprite { display: none !important; }
+.villa-explorer-host { position: absolute; z-index: 0; inset: 0; overflow: hidden; background: #857c69; touch-action: none; }
+.villa-3d-canvas { display: block; width: 100%; height: 100%; outline: none; touch-action: none; }
+.villa-walk-hint {
+  position: absolute;
+  z-index: 8;
+  right: 14px;
+  bottom: calc(min(39svh, 360px) + 19px);
+  max-width: min(55vw, 310px);
+  padding: 8px 11px;
+  border: 1px solid rgba(255, 247, 225, .4);
+  border-radius: 999px;
+  color: #fff8e7;
+  background: rgba(39, 49, 39, .56);
+  box-shadow: 0 3px 12px rgba(22, 28, 22, .18);
+  font-size: 10px;
+  font-weight: 750;
+  line-height: 1.25;
+  text-align: center;
+  pointer-events: none;
+  backdrop-filter: blur(8px);
+}
+.villa-joystick {
+  position: absolute;
+  z-index: 9;
+  bottom: calc(min(39svh, 360px) + 12px);
+  left: max(16px, env(safe-area-inset-left));
+  display: grid;
+  width: 116px;
+  height: 116px;
+  place-items: center;
+  border: 1px solid rgba(255, 247, 225, .36);
+  border-radius: 50%;
+  background: rgba(38, 48, 38, .24);
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  backdrop-filter: blur(3px);
+}
+.villa-joystick-ring {
+  position: absolute;
+  inset: 20px;
+  border: 1px solid rgba(255, 248, 230, .48);
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(255,255,255,.11), rgba(36,48,36,.2));
+  pointer-events: none;
+}
+.villa-joystick-knob {
+  position: absolute;
+  width: 42px;
+  height: 42px;
+  border: 2px solid rgba(255, 248, 230, .76);
+  border-radius: 50%;
+  background: linear-gradient(145deg, rgba(210, 223, 180, .92), rgba(105, 131, 82, .96));
+  box-shadow: 0 3px 10px rgba(22, 32, 22, .36), inset 0 1px rgba(255,255,255,.56);
+  pointer-events: none;
+  will-change: transform;
+}
+.renovation-fullscreen.is-tasks-collapsed .villa-joystick { bottom: calc(61px + env(safe-area-inset-bottom)); }
+.renovation-fullscreen.is-tasks-collapsed .villa-walk-hint { bottom: calc(68px + env(safe-area-inset-bottom)); }
+.villa-explorer-unavailable { background-image: var(--scene-art); background-position: center; background-size: cover; }
+.villa-explorer-unavailable .villa-3d-canvas,
+.villa-explorer-unavailable .villa-joystick { display: none; }
+@media (max-width: 440px) {
+  .villa-joystick { width: 104px; height: 104px; }
+  .villa-joystick-ring { inset: 18px; }
+  .villa-joystick-knob { width: 38px; height: 38px; }
+  .villa-walk-hint { right: 10px; max-width: min(52vw, 250px); font-size: 9px; }
+}
