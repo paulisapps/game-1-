@@ -66,8 +66,8 @@ function renderGarden(container, save, copy, interactive) {
   const fountain = ['blue', 'rose'].includes(renovationVariant(save, 'fountain')) ? renovationVariant(save, 'fountain') : '';
   const shed = renovationVariant(save, 'shed') === 'neat' ? 'neat' : '';
   container.innerHTML = `
-    <div class="diorama diorama-garden ${interactive ? 'is-pannable is-360' : ''} ${path ? `has-path path-${path}` : ''} ${tree ? 'has-tree' : ''} ${flowers ? 'has-flowers' : ''} ${bench ? `has-bench bench-${bench}` : ''} ${fountain ? `has-fountain fountain-${fountain}` : ''} ${shed ? 'has-shed' : ''}" role="${interactive ? 'group' : 'img'}" aria-label="${copy.gardenAlt}">
-      ${interactive ? '<canvas class="garden-panorama-view" aria-hidden="true"></canvas>' : ''}
+    <div class="diorama diorama-garden ${interactive ? 'is-walkable' : ''} ${path ? `has-path path-${path}` : ''} ${tree ? 'has-tree' : ''} ${flowers ? 'has-flowers' : ''} ${bench ? `has-bench bench-${bench}` : ''} ${fountain ? `has-fountain fountain-${fountain}` : ''} ${shed ? 'has-shed' : ''}" role="${interactive ? 'group' : 'img'}" aria-label="${copy.gardenAlt}">
+      ${interactive ? '<div class="garden-explorer-host"></div>' : ''}
       <div class="scene-garden-path" aria-hidden="true"></div>
       <div class="scene-shed" aria-hidden="true"><span class="shed-roof"></span><span class="shed-door"></span><span class="shed-tools"></span></div>
       <span class="scene-caption-tag">${copy.sceneGarden}</span>

@@ -636,3 +636,23 @@ body.is-renovation-fullscreen { overflow: hidden; }
   .villa-joystick-knob { width: 38px; height: 38px; }
   .villa-walk-hint { right: 10px; max-width: min(52vw, 250px); font-size: 9px; }
 }
+
+/* Walkable Garden: one continuous exterior world with the same touch controls as the villa. */
+.fullscreen-scene-canvas .diorama-garden.is-walkable {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: #9bb9c0;
+  transform: none;
+  touch-action: none;
+}
+.fullscreen-scene-canvas .diorama-garden.is-walkable::before,
+.fullscreen-scene-canvas .diorama-garden.is-walkable::after { display: none; }
+.fullscreen-scene-canvas .diorama-garden.is-walkable > :not(.garden-explorer-host) { display: none !important; }
+.garden-explorer-host { position: absolute; z-index: 0; inset: 0; overflow: hidden; background: #9bb9c0; touch-action: none; }
+.garden-3d-canvas { display: block; width: 100%; height: 100%; outline: none; touch-action: none; }
+.garden-explorer-unavailable { background-image: var(--scene-art); background-position: center; background-size: cover; }
+.garden-explorer-unavailable .garden-3d-canvas,
+.garden-explorer-unavailable .villa-joystick { display: none; }
